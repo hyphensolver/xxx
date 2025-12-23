@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Solve Finder</title>
+
+<style>
+body {
+  background: #000;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  padding: 30px;
+}
+
+.container {
+  max-width: 750px;
+  margin: auto;
+  background: #0a0a0a;
+  border: 1px solid #222;
+  border-radius: 14px;
+  padding: 24px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 70px;
+  background: #000;
+  color: #fff;
+  border: 1px solid #222;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 16px;
+}
+
+select {
+  margin-top: 10px;
+  background: #000;
+  color: #fff;
+  border: 1px solid #222;
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+
+.result {
+  padding: 10px;
+  border-bottom: 1px solid #222;
+  cursor: pointer;
+}
+
+.result:hover {
+  background: #111;
+}
+
+.empty {
+  padding: 10px;
+  color: #888;
+  text-align: center;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111;
+  border: 1px solid #222;
+  border-radius: 999px;
+  padding: 8px 14px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.toast.show {
+  opacity: 1;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h2>Solve Finder</h2>
+
+  <textarea id="search" placeholder="Type to search…" disabled></textarea>
+
+  <select id="mode" disabled>
+    <option value="contains">contains</option>
+    <option value="starts">starts with</option>
+    <option value="exact">exact</option>
+  </select>
+
+  <div id="results">
+    <div class="empty">Loading word list…</div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Copied</div>
+
+<script>
+let WORDS = [];
+let READY = false;
+
+// LOAD EXTERNAL FILE
+fetch("wordlist.txt")
+  .then(r => r.text())
+  .then(text => {
+    WORDS = text
+      .split(/\r?\n/)
+      .map(w => w.trim())
+      .filter(Boolean);
+
+    READY = true;
+    document.getElementById("search").disabled = false;
+    document.getElementById("mode").disabled = false;
+    document.getElementById("results").innerHTML =
+      '<div class="empty">List loaded. Start typing.</div>';
+  })
+  .catch(() => {
+    document.getElementById("results").innerHTML =
+      '<div class="empty">Failed to load wordlist.txt</div>';
+  });
+
+// ELEMENTS
+const search = document.getElementById("search");
+const results = document.getElementById("results");
+const mode = document.getElementById("mode");
+const toast = document.getElementById("toast");
+
+function showToast() {
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 900);
+}
+
+// SEARCH (DEBOUNCED)
+let debounce;
+search.addEventListener("input", () => {
+  clearTimeout(debounce);
+  debounce = setTimeout(() => {
+    if (!READY) return;
+
+    const q = search.value.toLowerCase().trim();
+    results.innerHTML = "";
+
+    if (!q) {
+      results.innerHTML = '<div class="empty">Start typing</div>';
+      return;
+    }
+
+    let found = 0;
+    for (const word of WORDS) {
+      const w = word.toLowerCase();
+
+      if (
+        (mode.value === "contains" && w.includes(q)) ||
+        (mode.value === "starts" && w.startsWith(q)) ||
+        (mode.value === "exact" && w === q)
+      ) {
+        const div = document.createElement("div");
+        div.className = "result";
+        div.textContent = word;
+        div.onclick = () => {
+          navigator.clipboard.writeText(word);
+          showToast();
+        };
+        results.appendChild(div);
+        found++;
+        if (found >= 100) break;
+      }
+    }
+
+    if (!found) {
+      results.innerHTML = '<div class="empty">No matches</div>';
+    }
+  }, 120);
+});
+</script>
+</body>
+</html>
